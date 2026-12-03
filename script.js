@@ -39,8 +39,92 @@ function createTodoCard(todo) {
   const dueText = todo.due ? `期限: ${todo.due}` : "期限: なし";
   metaEl.textContent = `${assigneeText} / ${dueText}`;
 
-  card.append(titleEl, metaEl);
+  const actionsEl = document.createElement("div");
+  actionsEl.className = "todo-card-actions";
+
+  const editButton = document.createElement("button");
+  editButton.type = "button";
+  editButton.className = "card-button";
+  editButton.textContent = "編集";
+  editButton.addEventListener("click", () => {
+    editingId = todo.id;
+    renderTodos(todos);
+  });
+  actionsEl.appendChild(editButton);
+
+  card.append(titleEl, metaEl, actionsEl);
   return card;
+}
+
+// 編集中の課題ID（編集していないときは null）
+let editingId = null;
+
+// 1件分の編集フォームDOMを作成する
+function createEditCard(todo) {
+  const card = document.createElement("form");
+  card.className = "todo-card todo-card-editing";
+  card.dataset.id = todo.id;
+
+  const titleEdit = createEditField("タイトル", "text", todo.title);
+  const assigneeEdit = createEditField("担当者", "text", todo.assignee);
+  const dueEdit = createEditField("期限", "date", todo.due);
+
+  const actionsEl = document.createElement("div");
+  actionsEl.className = "todo-card-actions";
+
+  const saveButton = document.createElement("button");
+  saveButton.type = "submit";
+  saveButton.className = "card-button card-button-primary";
+  saveButton.textContent = "保存";
+
+  const cancelButton = document.createElement("button");
+  cancelButton.type = "button";
+  cancelButton.className = "card-button";
+  cancelButton.textContent = "キャンセル";
+  cancelButton.addEventListener("click", () => {
+    editingId = null;
+    renderTodos(todos);
+  });
+
+  actionsEl.append(saveButton, cancelButton);
+
+  card.addEventListener("submit", (e) => {
+    e.preventDefault();
+
+    const title = titleEdit.input.value.trim();
+    if (!title) {
+      alert("タイトルを入力してください");
+      titleEdit.input.focus();
+      return;
+    }
+
+    todo.title = title;
+    todo.assignee = assigneeEdit.input.value.trim();
+    todo.due = dueEdit.input.value;
+
+    saveTodos(todos);
+    editingId = null;
+    renderTodos(todos);
+  });
+
+  card.append(titleEdit.field, assigneeEdit.field, dueEdit.field, actionsEl);
+  return card;
+}
+
+// 編集フォーム用のラベル付き入力欄を作成する
+function createEditField(labelText, type, value) {
+  const field = document.createElement("label");
+  field.className = "edit-field";
+
+  const labelEl = document.createElement("span");
+  labelEl.textContent = labelText;
+
+  const input = document.createElement("input");
+  input.type = type;
+  input.value = value || "";
+
+  field.append(labelEl, input);
+  return { field, input };
 }
 
 // 画面に全課題を表示する
@@ -51,8 +135,14 @@ function renderTodos(todos) {
 
   todos.forEach((todo) => {
     const targetList = cardLists[todo.status] || cardLists.todo;
-    targetList.appendChild(createTodoCard(todo));
+    const card =
+      todo.id === editingId ? createEditCard(todo) : createTodoCard(todo);
+    targetList.appendChild(card);
   });
+
+  // 編集フォームを開いたらタイトル欄にフォーカスする
+  const editingInput = document.querySelector(".todo-card-editing input");
+  if (editingInput) editingInput.focus();
 }
 
 // 初期化
