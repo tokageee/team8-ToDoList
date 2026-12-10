@@ -126,6 +126,26 @@ body {
   opacity: 0.4;
 }
 
+/* スマホで長押ししたときに文字選択やメニューが出ないようにする */
+.todo-card[draggable="true"] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* スマホでドラッグ中、指に追従する影のカード */
+.touch-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  margin: 0;
+  pointer-events: none; /* 指の下の列を判定できるように、影自体はタッチを受けない */
+  opacity: 0.9;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  cursor: grabbing;
+}
+
 .column.drag-over {
   background: #cfd8e3;
   outline: 2px dashed #3b82c4;

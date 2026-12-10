@@ -47,6 +47,9 @@ function createTodoCard(todo) {
     card.classList.remove("dragging");
   });
 
+  // スマホ（タッチ操作）でも長押しでドラッグできるようにする
+  setupTouchDrag(card, todo);
+
   const titleEl = document.createElement("p");
   titleEl.className = "todo-card-title";
   titleEl.textContent = todo.title;
@@ -217,15 +220,169 @@ function setupDropZones() {
       e.preventDefault();
       column.classList.remove("drag-over");
 
-      const id = e.dataTransfer.getData("text/plain");
-      const todo = todos.find((t) => t.id === id);
-      if (!todo || todo.status === column.id) return;
-
-      todo.status = column.id;
-      saveTodos(todos);
-      renderTodos(todos);
+      moveTodo(e.dataTransfer.getData("text/plain"), column.id);
     });
   });
+}
+
+// 課題のステータスを変更して、該当する列へ移動する（PC・スマホ共通）
+function moveTodo(id, status) {
+  const todo = todos.find((t) => t.id === id);
+  if (!todo || todo.status === status) return;
+
+  todo.status = status;
+  saveTodos(todos);
+  renderTodos(todos);
+}
+
+// ===== スマホ（タッチ操作）でのドラッグ＆ドロップ =====
+// HTML5のドラッグ＆ドロップはタッチ操作に対応していないため、タッチイベントで自前に実装する
+
+const LONG_PRESS_MS = 300; // この時間だけ長押しするとドラッグ開始
+const MOVE_TOLERANCE = 8; // 長押し中にこれ以上指が動いたらスクロールとみなす（px）
+const AUTO_SCROLL_EDGE = 60; // 画面の上端・下端からこの距離に入ると自動スクロール（px）
+const AUTO_SCROLL_SPEED = 12; // 自動スクロールの速さ（px/フレーム）
+
+// ドラッグ中の状態（ドラッグしていないときは null）
+let touchDrag = null;
+
+// カードにタッチ操作でのドラッグを設定する
+function setupTouchDrag(card, todo) {
+  let pressTimer = null;
+  let startX = 0;
+  let startY = 0;
+
+  const cancelPress = () => {
+    clearTimeout(pressTimer);
+    pressTimer = null;
+  };
+
+  card.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches.length !== 1) return;
+      // ボタンやセレクトボックスの操作はドラッグにしない
+      if (e.target.closest("button, select, input")) return;
+
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      pressTimer = setTimeout(() => {
+        pressTimer = null;
+        startTouchDrag(card, todo, startX, startY);
+      }, LONG_PRESS_MS);
+    },
+    { passive: true }
+  );
+
+  card.addEventListener(
+    "touchmove",
+    (e) => {
+      const touch = e.touches[0];
+
+      // 長押しの途中で指が動いたら、普通のスクロールとして扱う
+      if (pressTimer) {
+        const moved = Math.hypot(touch.clientX - startX, touch.clientY - startY);
+        if (moved > MOVE_TOLERANCE) cancelPress();
+        return;
+      }
+
+      if (!touchDrag) return;
+      e.preventDefault(); // ドラッグ中は画面をスクロールさせない
+      touchDrag.x = touch.clientX;
+      touchDrag.y = touch.clientY;
+      updateTouchDrag();
+    },
+    { passive: false }
+  );
+
+  card.addEventListener("touchend", (e) => {
+    cancelPress();
+    if (!touchDrag) return;
+    e.preventDefault(); // ドロップ後に余計なクリックが発生しないようにする
+    finishTouchDrag(true);
+  });
+
+  card.addEventListener("touchcancel", () => {
+    cancelPress();
+    if (touchDrag) finishTouchDrag(false);
+  });
+
+  // 長押しで出るメニュー（Android）をドラッグ中は出さない
+  card.addEventListener("contextmenu", (e) => {
+    if (touchDrag) e.preventDefault();
+  });
+}
+
+// ドラッグを開始する：指に追従する「影」のカードを作る
+function startTouchDrag(card, todo, x, y) {
+  const rect = card.getBoundingClientRect();
+  const ghost = card.cloneNode(true);
+  ghost.classList.add("touch-drag-ghost");
+  ghost.style.width = `${rect.width}px`;
+  document.body.appendChild(ghost);
+
+  card.classList.add("dragging");
+  if (navigator.vibrate) navigator.vibrate(30); // 対応端末では振動で開始を知らせる
+
+  touchDrag = {
+    todo,
+    card,
+    ghost,
+    offsetX: x - rect.left,
+    offsetY: y - rect.top,
+    x,
+    y,
+    targetColumn: null,
+    rafId: null,
+  };
+  updateTouchDrag();
+  touchDrag.rafId = requestAnimationFrame(autoScrollLoop);
+}
+
+// 影のカードを指の位置へ動かし、指の下にある列を強調する
+function updateTouchDrag() {
+  const { ghost, x, y, offsetX, offsetY } = touchDrag;
+  ghost.style.transform = `translate(${x - offsetX}px, ${y - offsetY}px)`;
+
+  const elementUnderFinger = document.elementFromPoint(x, y);
+  const column = elementUnderFinger ? elementUnderFinger.closest(".column") : null;
+
+  if (column !== touchDrag.targetColumn) {
+    if (touchDrag.targetColumn) touchDrag.targetColumn.classList.remove("drag-over");
+    if (column) column.classList.add("drag-over");
+    touchDrag.targetColumn = column;
+  }
+}
+
+// スマホでは列が縦に並ぶので、画面の端に指を近づけたら自動でスクロールする
+function autoScrollLoop() {
+  if (!touchDrag) return;
+
+  let dy = 0;
+  if (touchDrag.y < AUTO_SCROLL_EDGE) {
+    dy = -AUTO_SCROLL_SPEED;
+  } else if (touchDrag.y > window.innerHeight - AUTO_SCROLL_EDGE) {
+    dy = AUTO_SCROLL_SPEED;
+  }
+
+  if (dy !== 0) {
+    window.scrollBy(0, dy);
+    updateTouchDrag(); // スクロールで指の下の列が変わるので判定し直す
+  }
+  touchDrag.rafId = requestAnimationFrame(autoScrollLoop);
+}
+
+// ドラッグを終了する（drop が true なら指の下の列へ移動する）
+function finishTouchDrag(drop) {
+  const { todo, card, ghost, targetColumn, rafId } = touchDrag;
+  touchDrag = null;
+
+  cancelAnimationFrame(rafId);
+  ghost.remove();
+  card.classList.remove("dragging");
+  if (targetColumn) targetColumn.classList.remove("drag-over");
+
+  if (drop && targetColumn) moveTodo(todo.id, targetColumn.id);
 }
 
 // 初期化
