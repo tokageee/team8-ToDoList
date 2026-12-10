@@ -187,13 +187,24 @@ function createEditField(labelText, type, value) {
   return { field, input };
 }
 
+// 期限が近い順に並べた新しい配列を返す（元の配列＝保存順は変えない）
+// 期限なしは一番下、期限が同じなら追加した順のまま
+function sortByDue(todos) {
+  return [...todos].sort((a, b) => {
+    if (!a.due && !b.due) return 0;
+    if (!a.due) return 1;
+    if (!b.due) return -1;
+    return a.due.localeCompare(b.due); // "YYYY-MM-DD" 形式なので文字列比較で日付順になる
+  });
+}
+
 // 画面に全課題を表示する
 function renderTodos(todos) {
   Object.values(cardLists).forEach((list) => {
     list.innerHTML = "";
   });
 
-  todos.forEach((todo) => {
+  sortByDue(todos).forEach((todo) => {
     const targetList = cardLists[todo.status] || cardLists.todo;
     const card =
       todo.id === editingId ? createEditCard(todo) : createTodoCard(todo);
