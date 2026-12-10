@@ -13,6 +13,10 @@ const cardLists = {
 };
 
 const doneCount = document.querySelector(".done-count");
+const columnCounts = {
+  todo: document.querySelector("#todo .column-count"),
+  doing: document.querySelector("#doing .column-count"),
+};
 const doneSummary = document.querySelector(".done-summary");
 const doneDropzone = document.querySelector(".done-dropzone");
 
@@ -280,7 +284,10 @@ function sortByCompletedAt(todos) {
 
 // 画面に全課題を表示する
 function renderTodos(todos) {
-  Object.values(cardLists).forEach((list) => {
+  // 描き直すと列のスクロール位置が先頭に戻ってしまうので、覚えておいて後で戻す
+  const scrollTops = {};
+  Object.entries(cardLists).forEach(([status, list]) => {
+    scrollTops[status] = list.scrollTop;
     list.innerHTML = "";
   });
 
@@ -297,7 +304,15 @@ function renderTodos(todos) {
   doneTodos.forEach((todo) => {
     cardLists.done.appendChild(createDoneCard(todo));
   });
+
+  // 件数を表示する（列の中でスクロールして隠れているカードがあることが分かるように）
   doneCount.textContent = doneTodos.length;
+  columnCounts.todo.textContent = cardLists.todo.children.length;
+  columnCounts.doing.textContent = cardLists.doing.children.length;
+
+  Object.entries(cardLists).forEach(([status, list]) => {
+    list.scrollTop = scrollTops[status];
+  });
 
   // 編集フォームを開いたらタイトル欄にフォーカスする
   const editingInput = document.querySelector(".todo-card-editing input");
@@ -498,7 +513,24 @@ function autoScrollLoop() {
     window.scrollBy(0, dy);
     updateTouchDrag(); // スクロールで指の下の列が変わるので判定し直す
   }
+
+  // PC・タブレットでは列の中がスクロールするので、列の上端・下端に近づけたら列の中もスクロールする
+  scrollListNearEdge(touchDrag.targetZone, touchDrag.y);
+
   touchDrag.rafId = requestAnimationFrame(autoScrollLoop);
+}
+
+// ドロップ先の中のカード一覧がスクロールできるとき、指が上端・下端に近ければスクロールする
+function scrollListNearEdge(zone, y) {
+  const list = zone ? zone.querySelector(".card-list") : null;
+  if (!list || list.scrollHeight <= list.clientHeight) return;
+
+  const rect = list.getBoundingClientRect();
+  if (y < rect.top + AUTO_SCROLL_EDGE) {
+    list.scrollTop -= AUTO_SCROLL_SPEED;
+  } else if (y > rect.bottom - AUTO_SCROLL_EDGE) {
+    list.scrollTop += AUTO_SCROLL_SPEED;
+  }
 }
 
 // ドラッグを終了する（drop が true なら指の下のドロップ先へ移動する）

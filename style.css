@@ -97,6 +97,21 @@ body {
   font-size: 16px;
 }
 
+/* 列の見出しの件数 */
+.column-count {
+  display: inline-block;
+  min-width: 22px;
+  margin-left: 4px;
+  padding: 0 7px;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+  color: #52606d;
+  vertical-align: 2px;
+  background: #fff;
+  border-radius: 10px;
+}
+
 /* 列ごとの色分け */
 #todo .column-title  { border-left: 4px solid #8a94a3; padding-left: 8px; }
 #doing .column-title { border-left: 4px solid #e0a030; padding-left: 8px; }
@@ -388,5 +403,65 @@ body {
 @media (max-width: 700px) {
   .board {
     grid-template-columns: 1fr;
+  }
+}
+
+/* PC幅では画面の高さにボードを収め、カードが多い列は列の中だけでスクロールする */
+@media (min-width: 701px) {
+  body {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  .header {
+    flex-shrink: 0;
+  }
+
+  .container {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+    margin: 24px auto 16px;
+  }
+
+  .todo-form {
+    flex-shrink: 0;
+  }
+
+  .board {
+    flex: 1 1 auto;
+    grid-template-rows: minmax(0, 1fr); /* 列が中身に合わせて伸びないようにする */
+    align-items: stretch;
+    min-height: 240px; /* 画面がとても低いときはページ全体のスクロールに任せる */
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .column .card-list {
+    flex: 1;
+    min-height: 0;
+    padding: 2px 4px 4px 2px; /* カードの影や枠が切れないように */
+    margin: -2px -4px 0 -2px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .done-archive {
+    flex-shrink: 0;
+    margin-top: 16px;
+  }
+
+  /* 完了一覧は開いても高さを制限し、中でスクロールする */
+  .done-archive .card-list {
+    max-height: 25vh;
+    overflow-y: auto;
+    scrollbar-width: thin;
   }
 }
