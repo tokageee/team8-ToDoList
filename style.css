@@ -152,6 +152,48 @@ body {
   outline-offset: -4px;
 }
 
+/* 期限による強調（左の太線・背景色・ラベル） */
+.todo-card.due-overdue,
+.todo-card.due-today {
+  border-left: 5px solid #c0392b;
+  background: #fdecea;
+}
+
+.todo-card.due-tomorrow {
+  border-left: 5px solid #e67e22;
+  background: #fdf0e3;
+}
+
+.todo-card.due-soon {
+  border-left: 5px solid #d4a017;
+  background: #fdf8e1;
+}
+
+.due-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: bold;
+  color: #fff;
+  vertical-align: 1px;
+  border-radius: 4px;
+}
+
+.due-overdue .due-badge,
+.due-today .due-badge {
+  background: #c0392b;
+}
+
+.due-tomorrow .due-badge {
+  background: #d35400;
+}
+
+.due-soon .due-badge {
+  color: #5c4500;
+  background: #f5d76e;
+}
+
 .todo-card-title {
   margin: 0 0 6px;
   font-size: 15px;

@@ -30,6 +30,28 @@ function saveTodos(todos) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
 }
 
+// 期限まであと何日かを返す（今日なら0、昨日なら-1）
+function daysUntil(due) {
+  const [year, month, date] = due.split("-").map(Number);
+  const dueDate = new Date(year, month - 1, date); // 端末のタイムゾーンの0時
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((dueDate - today) / (24 * 60 * 60 * 1000));
+}
+
+// 期限による強調の種類を返す（強調しない場合は null）
+// level は CSS のクラス名（due-overdue など）に使う
+function getDueStatus(todo) {
+  if (!todo.due || todo.status === "done") return null; // 完了した課題は強調しない
+
+  const days = daysUntil(todo.due);
+  if (days < 0) return { level: "overdue", label: "期限切れ" };
+  if (days === 0) return { level: "today", label: "今日まで" };
+  if (days === 1) return { level: "tomorrow", label: "明日まで" };
+  if (days <= 3) return { level: "soon", label: `あと${days}日` };
+  return null;
+}
+
 // 1件分の課題カードDOMを作成する
 function createTodoCard(todo) {
   const card = document.createElement("div");
@@ -64,6 +86,17 @@ function createTodoCard(todo) {
   const assigneeText = todo.assignee ? `担当: ${todo.assignee}` : "担当: 未定";
   const dueText = todo.due ? `期限: ${todo.due}` : "期限: なし";
   metaEl.textContent = `${assigneeText} / ${dueText}`;
+
+  // 期限が近い・過ぎている課題は、カードの色とラベルで強調する
+  const dueStatus = getDueStatus(todo);
+  if (dueStatus) {
+    card.classList.add(`due-${dueStatus.level}`);
+
+    const badgeEl = document.createElement("span");
+    badgeEl.className = "due-badge";
+    badgeEl.textContent = dueStatus.label;
+    titleEl.prepend(badgeEl);
+  }
 
   const actionsEl = document.createElement("div");
   actionsEl.className = "todo-card-actions";
