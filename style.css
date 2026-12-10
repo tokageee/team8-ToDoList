@@ -129,6 +129,67 @@ body {
   color: #52606d;
 }
 
+/* カード内のボタン */
+.todo-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.card-button {
+  padding: 4px 12px;
+  font-size: 12px;
+  color: #1f3a5f;
+  background: #fff;
+  border: 1px solid #c4ccd6;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.card-button:hover {
+  background: #eef1f5;
+}
+
+.card-button-primary {
+  color: #fff;
+  background: #1f3a5f;
+  border-color: #1f3a5f;
+}
+
+.card-button-primary:hover {
+  background: #2c5282;
+}
+
+/* 編集中のカード */
+.todo-card-editing {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-color: #3b82c4;
+}
+
+.edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.edit-field input {
+  padding: 6px 8px;
+  font-size: 14px;
+  font-weight: normal;
+  border: 1px solid #c4ccd6;
+  border-radius: 4px;
+}
+
+.edit-field input:focus {
+  outline: 2px solid #3b82c4;
+  outline-offset: 1px;
+}
+
 /* スマホ幅では縦に並べる */
 @media (max-width: 700px) {
   .board {
