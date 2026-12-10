@@ -77,10 +77,10 @@ body {
   background: #2c5282;
 }
 
-/* 3列ボード */
+/* 2列ボード（未着手・作業中） */
 .board {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -100,7 +100,6 @@ body {
 /* 列ごとの色分け */
 #todo .column-title  { border-left: 4px solid #8a94a3; padding-left: 8px; }
 #doing .column-title { border-left: 4px solid #e0a030; padding-left: 8px; }
-#done .column-title  { border-left: 4px solid #3a9a6a; padding-left: 8px; }
 
 .card-list {
   display: flex;
@@ -141,15 +140,115 @@ body {
   z-index: 1000;
   margin: 0;
   pointer-events: none; /* 指の下の列を判定できるように、影自体はタッチを受けない */
-  opacity: 0.9;
+  opacity: 0.7;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
   cursor: grabbing;
 }
 
-.column.drag-over {
+.column.drag-over,
+.done-archive.drag-over {
   background: #cfd8e3;
   outline: 2px dashed #3b82c4;
   outline-offset: -4px;
+}
+
+/* 完了した課題の一覧（折りたたみ） */
+.done-archive {
+  margin-top: 24px;
+  padding: 4px 12px;
+  background: #e6ebf0;
+  border-radius: 8px;
+}
+
+.done-summary {
+  padding: 8px 0;
+  font-size: 14px;
+  font-weight: bold;
+  color: #3a7a5a;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.done-archive[open] .done-summary {
+  margin-bottom: 4px;
+}
+
+.done-archive .card-list {
+  gap: 4px;
+  padding-bottom: 8px;
+}
+
+/* 完了したときに見出しを一瞬目立たせる */
+.done-summary.bump {
+  animation: done-bump 0.6s ease-out;
+}
+
+@keyframes done-bump {
+  0% { background: #b8e6cc; }
+  100% { background: transparent; }
+}
+
+/* 完了一覧のコンパクトなカード（タイトル1行＋ボタン） */
+.todo-card-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #f7f9fa;
+  box-shadow: none;
+}
+
+.todo-card-done .todo-card-title {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: normal;
+  color: #7b8794;
+  text-decoration: line-through;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todo-card-done .todo-card-actions {
+  margin-top: 0;
+}
+
+/* ドラッグ中だけ画面下に出てくる完了ゾーン */
+.done-dropzone {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 968px;
+  height: 72px;
+  margin: 0 auto;
+  font-size: 16px;
+  font-weight: bold;
+  color: #2f6f4f;
+  background: #e3f4ea;
+  border: 2px dashed #3a9a6a;
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  /* ふだんは画面の下に隠しておく */
+  transform: translateY(calc(100% + 24px));
+  visibility: hidden;
+  transition: transform 0.15s ease-out, visibility 0.15s;
+}
+
+.is-dragging .done-dropzone {
+  transform: translateY(0);
+  visibility: visible;
+}
+
+.done-dropzone.drag-over {
+  color: #fff;
+  background: #3a9a6a;
+  border-style: solid;
 }
 
 /* 期限による強調（左の太線・背景色・ラベル） */
@@ -252,6 +351,15 @@ body {
 .status-select:focus {
   outline: 2px solid #3b82c4;
   outline-offset: 1px;
+}
+
+.card-button-done {
+  color: #2f6f4f;
+  border-color: #9fd3b5;
+}
+
+.card-button-done:hover {
+  background: #e3f4ea;
 }
 
 .card-button-danger {

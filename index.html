@@ -30,23 +30,29 @@
       <button type="submit" class="add-button">追加</button>
     </form>
 
-    <!-- 3列のボード -->
+    <!-- 2列のボード（data-status がドロップしたときのステータスになる） -->
     <section class="board">
-      <div class="column" id="todo">
+      <div class="column drop-zone" id="todo" data-status="todo">
         <h2 class="column-title">未着手</h2>
         <div class="card-list"></div>
       </div>
 
-      <div class="column" id="doing">
+      <div class="column drop-zone" id="doing" data-status="doing">
         <h2 class="column-title">作業中</h2>
         <div class="card-list"></div>
       </div>
-
-      <div class="column" id="done">
-        <h2 class="column-title">完了</h2>
-        <div class="card-list"></div>
-      </div>
     </section>
+
+    <!-- 完了した課題の一覧（ふだんは折りたたんでおく） -->
+    <details class="done-archive drop-zone" id="done" data-status="done">
+      <summary class="done-summary">✓ 完了した課題（<span class="done-count">0</span>件）</summary>
+      <div class="card-list"></div>
+    </details>
   </main>
+
+  <!-- カードをドラッグしている間だけ画面下に表示する完了ゾーン -->
+  <div class="done-dropzone drop-zone" data-status="done" aria-hidden="true">
+    ✓ ここにドロップで完了
+  </div>
 </body>
 </html>

@@ -12,12 +12,16 @@ const titleInput = document.getElementById("title");
 const assigneeInput = document.getElementById("assignee");
 const dueInput = document.getElementById("due");
 
-// 各カラムのカード表示エリア
+// 各カラムのカード表示エリア（done は折りたたみ式の完了一覧）
 const cardLists = {
   todo: document.querySelector("#todo .card-list"),
   doing: document.querySelector("#doing .card-list"),
   done: document.querySelector("#done .card-list"),
 };
+
+const doneCount = document.querySelector(".done-count");
+const doneSummary = document.querySelector(".done-summary");
+const doneDropzone = document.querySelector(".done-dropzone");
 
 // localStorageから課題データを読み込む
 function loadTodos() {
@@ -52,13 +56,8 @@ function getDueStatus(todo) {
   return null;
 }
 
-// 1件分の課題カードDOMを作成する
-function createTodoCard(todo) {
-  const card = document.createElement("div");
-  card.className = "todo-card";
-  card.dataset.id = todo.id; // 後続の編集・削除・移動Issueで使えるID
-
-  // ドラッグ＆ドロップで別の列へ移動できるようにする
+// カードをドラッグ＆ドロップで動かせるようにする（PCはマウス、スマホは長押し）
+function setupCardDrag(card, todo) {
   card.draggable = true;
   card.addEventListener("dragstart", (e) => {
     // タッチ操作中はブラウザ標準のドラッグを始めない（タッチ用のドラッグと競合して止まるため）
@@ -69,13 +68,34 @@ function createTodoCard(todo) {
     e.dataTransfer.setData("text/plain", todo.id);
     e.dataTransfer.effectAllowed = "move";
     card.classList.add("dragging");
+    // dragstart の中で画面を変えるとドラッグが中断されることがあるため、少し遅らせて完了ゾーンを出す
+    setTimeout(() => setDragging(true), 0);
   });
   card.addEventListener("dragend", () => {
     card.classList.remove("dragging");
+    setDragging(false);
   });
 
-  // スマホ（タッチ操作）でも長押しでドラッグできるようにする
   setupTouchDrag(card, todo);
+}
+
+// ドラッグ中かどうかを画面に反映する（ドラッグ中だけ画面下の完了ゾーンを表示）
+function setDragging(isDragging) {
+  document.body.classList.toggle("is-dragging", isDragging);
+  if (!isDragging) {
+    document.querySelectorAll(".drop-zone.drag-over").forEach((zone) => {
+      zone.classList.remove("drag-over");
+    });
+  }
+}
+
+// 1件分の課題カードDOMを作成する
+function createTodoCard(todo) {
+  const card = document.createElement("div");
+  card.className = "todo-card";
+  card.dataset.id = todo.id; // 後続の編集・削除・移動Issueで使えるID
+
+  setupCardDrag(card, todo);
 
   const titleEl = document.createElement("p");
   titleEl.className = "todo-card-title";
@@ -113,9 +133,16 @@ function createTodoCard(todo) {
   });
   statusSelect.value = STATUS_LABELS[todo.status] ? todo.status : "todo";
   statusSelect.addEventListener("change", () => {
-    todo.status = statusSelect.value;
-    saveTodos(todos);
-    renderTodos(todos);
+    moveTodo(todo.id, statusSelect.value);
+  });
+
+  // 1タップで完了にするボタン
+  const doneButton = document.createElement("button");
+  doneButton.type = "button";
+  doneButton.className = "card-button card-button-done";
+  doneButton.textContent = "✓ 完了";
+  doneButton.addEventListener("click", () => {
+    moveTodo(todo.id, "done");
   });
 
   const editButton = document.createElement("button");
@@ -134,9 +161,46 @@ function createTodoCard(todo) {
     deleteTodo(todo);
   });
 
-  actionsEl.append(statusSelect, editButton, deleteButton);
+  actionsEl.append(statusSelect, doneButton, editButton, deleteButton);
 
   card.append(titleEl, metaEl, actionsEl);
+  return card;
+}
+
+// 完了一覧用のコンパクトなカード（タイトルと「戻す」「削除」だけ）
+function createDoneCard(todo) {
+  const card = document.createElement("div");
+  card.className = "todo-card todo-card-done";
+  card.dataset.id = todo.id;
+
+  setupCardDrag(card, todo); // ドラッグで列へ戻すこともできる
+
+  const titleEl = document.createElement("p");
+  titleEl.className = "todo-card-title";
+  titleEl.textContent = todo.title;
+
+  const actionsEl = document.createElement("div");
+  actionsEl.className = "todo-card-actions";
+
+  const undoButton = document.createElement("button");
+  undoButton.type = "button";
+  undoButton.className = "card-button";
+  undoButton.textContent = "戻す";
+  undoButton.title = "未着手に戻す";
+  undoButton.addEventListener("click", () => {
+    moveTodo(todo.id, "todo");
+  });
+
+  const deleteButton = document.createElement("button");
+  deleteButton.type = "button";
+  deleteButton.className = "card-button card-button-danger";
+  deleteButton.textContent = "削除";
+  deleteButton.addEventListener("click", () => {
+    deleteTodo(todo);
+  });
+
+  actionsEl.append(undoButton, deleteButton);
+  card.append(titleEl, actionsEl);
   return card;
 }
 
@@ -231,57 +295,83 @@ function sortByDue(todos) {
   });
 }
 
+// 完了した日時が新しい順に並べた新しい配列を返す（日時の記録がない古いデータは後ろ）
+function sortByCompletedAt(todos) {
+  return [...todos].sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+}
+
 // 画面に全課題を表示する
 function renderTodos(todos) {
   Object.values(cardLists).forEach((list) => {
     list.innerHTML = "";
   });
 
-  sortByDue(todos).forEach((todo) => {
+  // 未着手・作業中は期限が近い順
+  sortByDue(todos.filter((todo) => todo.status !== "done")).forEach((todo) => {
     const targetList = cardLists[todo.status] || cardLists.todo;
     const card =
       todo.id === editingId ? createEditCard(todo) : createTodoCard(todo);
     targetList.appendChild(card);
   });
 
+  // 完了一覧は完了した日時が新しい順
+  const doneTodos = sortByCompletedAt(todos.filter((todo) => todo.status === "done"));
+  doneTodos.forEach((todo) => {
+    cardLists.done.appendChild(createDoneCard(todo));
+  });
+  doneCount.textContent = doneTodos.length;
+
   // 編集フォームを開いたらタイトル欄にフォーカスする
   const editingInput = document.querySelector(".todo-card-editing input");
   if (editingInput) editingInput.focus();
 }
 
-// 各列をドロップ先として登録する（列のidがそのままステータスの値になる）
+// ドロップ先（列・完了ゾーン・完了一覧）を登録する
+// 各ドロップ先の data-status がそのままドロップ後のステータスになる
 function setupDropZones() {
-  document.querySelectorAll(".column").forEach((column) => {
-    column.addEventListener("dragover", (e) => {
+  document.querySelectorAll(".drop-zone").forEach((zone) => {
+    zone.addEventListener("dragover", (e) => {
       e.preventDefault(); // これがないとドロップできない
       e.dataTransfer.dropEffect = "move";
-      column.classList.add("drag-over");
+      zone.classList.add("drag-over");
     });
 
-    column.addEventListener("dragleave", (e) => {
-      // 列の中の子要素へ移っただけのときはハイライトを消さない
-      if (!column.contains(e.relatedTarget)) {
-        column.classList.remove("drag-over");
+    zone.addEventListener("dragleave", (e) => {
+      // ドロップ先の中の子要素へ移っただけのときはハイライトを消さない
+      if (!zone.contains(e.relatedTarget)) {
+        zone.classList.remove("drag-over");
       }
     });
 
-    column.addEventListener("drop", (e) => {
+    zone.addEventListener("drop", (e) => {
       e.preventDefault();
-      column.classList.remove("drag-over");
-
-      moveTodo(e.dataTransfer.getData("text/plain"), column.id);
+      setDragging(false);
+      moveTodo(e.dataTransfer.getData("text/plain"), zone.dataset.status);
     });
   });
 }
 
-// 課題のステータスを変更して、該当する列へ移動する（PC・スマホ共通）
+// 課題のステータスを変更して、該当する場所へ移動する（PC・スマホ・ボタン共通）
 function moveTodo(id, status) {
   const todo = todos.find((t) => t.id === id);
   if (!todo || todo.status === status) return;
 
   todo.status = status;
+  if (status === "done") {
+    todo.completedAt = Date.now(); // 完了一覧を新しい順に並べるために記録
+  } else {
+    delete todo.completedAt;
+  }
+
   saveTodos(todos);
   renderTodos(todos);
+
+  // 完了したことが分かるよう、完了一覧の見出しを一瞬目立たせる
+  if (status === "done") {
+    doneSummary.classList.remove("bump");
+    void doneSummary.offsetWidth; // アニメーションを最初から再生し直すため
+    doneSummary.classList.add("bump");
+  }
 }
 
 // ===== スマホ（タッチ操作）でのドラッグ＆ドロップ =====
@@ -374,9 +464,12 @@ function startTouchDrag(card, todo, x, y) {
   const ghost = card.cloneNode(true);
   ghost.classList.add("touch-drag-ghost");
   ghost.style.width = `${rect.width}px`;
+  // 指の位置を中心に縮小して、下にあるドロップ先が見えるようにする
+  ghost.style.transformOrigin = `${x - rect.left}px ${y - rect.top}px`;
   document.body.appendChild(ghost);
 
   card.classList.add("dragging");
+  setDragging(true); // 画面下に完了ゾーンを表示
   if (navigator.vibrate) navigator.vibrate(30); // 対応端末では振動で開始を知らせる
 
   touchDrag = {
@@ -387,25 +480,25 @@ function startTouchDrag(card, todo, x, y) {
     offsetY: y - rect.top,
     x,
     y,
-    targetColumn: null,
+    targetZone: null,
     rafId: null,
   };
   updateTouchDrag();
   touchDrag.rafId = requestAnimationFrame(autoScrollLoop);
 }
 
-// 影のカードを指の位置へ動かし、指の下にある列を強調する
+// 影のカードを指の位置へ動かし、指の下にあるドロップ先を強調する
 function updateTouchDrag() {
   const { ghost, x, y, offsetX, offsetY } = touchDrag;
-  ghost.style.transform = `translate(${x - offsetX}px, ${y - offsetY}px)`;
+  ghost.style.transform = `translate(${x - offsetX}px, ${y - offsetY}px) scale(0.75)`;
 
   const elementUnderFinger = document.elementFromPoint(x, y);
-  const column = elementUnderFinger ? elementUnderFinger.closest(".column") : null;
+  const zone = elementUnderFinger ? elementUnderFinger.closest(".drop-zone") : null;
 
-  if (column !== touchDrag.targetColumn) {
-    if (touchDrag.targetColumn) touchDrag.targetColumn.classList.remove("drag-over");
-    if (column) column.classList.add("drag-over");
-    touchDrag.targetColumn = column;
+  if (zone !== touchDrag.targetZone) {
+    if (touchDrag.targetZone) touchDrag.targetZone.classList.remove("drag-over");
+    if (zone) zone.classList.add("drag-over");
+    touchDrag.targetZone = zone;
   }
 }
 
@@ -413,10 +506,13 @@ function updateTouchDrag() {
 function autoScrollLoop() {
   if (!touchDrag) return;
 
+  // 画面下の完了ゾーンの上では自動スクロールしない（ゾーンのすぐ上の帯で下へスクロールする）
+  const bottomLimit = doneDropzone.getBoundingClientRect().top;
+
   let dy = 0;
   if (touchDrag.y < AUTO_SCROLL_EDGE) {
     dy = -AUTO_SCROLL_SPEED;
-  } else if (touchDrag.y > window.innerHeight - AUTO_SCROLL_EDGE) {
+  } else if (touchDrag.y > bottomLimit - AUTO_SCROLL_EDGE && touchDrag.y < bottomLimit) {
     dy = AUTO_SCROLL_SPEED;
   }
 
@@ -427,17 +523,17 @@ function autoScrollLoop() {
   touchDrag.rafId = requestAnimationFrame(autoScrollLoop);
 }
 
-// ドラッグを終了する（drop が true なら指の下の列へ移動する）
+// ドラッグを終了する（drop が true なら指の下のドロップ先へ移動する）
 function finishTouchDrag(drop) {
-  const { todo, card, ghost, targetColumn, rafId } = touchDrag;
+  const { todo, card, ghost, targetZone, rafId } = touchDrag;
   touchDrag = null;
 
   cancelAnimationFrame(rafId);
   ghost.remove();
   card.classList.remove("dragging");
-  if (targetColumn) targetColumn.classList.remove("drag-over");
+  setDragging(false);
 
-  if (drop && targetColumn) moveTodo(todo.id, targetColumn.id);
+  if (drop && targetZone) moveTodo(todo.id, targetZone.dataset.status);
 }
 
 // 初期化
