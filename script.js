@@ -36,6 +36,17 @@ function createTodoCard(todo) {
   card.className = "todo-card";
   card.dataset.id = todo.id; // 後続の編集・削除・移動Issueで使えるID
 
+  // ドラッグ＆ドロップで別の列へ移動できるようにする
+  card.draggable = true;
+  card.addEventListener("dragstart", (e) => {
+    e.dataTransfer.setData("text/plain", todo.id);
+    e.dataTransfer.effectAllowed = "move";
+    card.classList.add("dragging");
+  });
+  card.addEventListener("dragend", () => {
+    card.classList.remove("dragging");
+  });
+
   const titleEl = document.createElement("p");
   titleEl.className = "todo-card-title";
   titleEl.textContent = todo.title;
@@ -186,9 +197,41 @@ function renderTodos(todos) {
   if (editingInput) editingInput.focus();
 }
 
+// 各列をドロップ先として登録する（列のidがそのままステータスの値になる）
+function setupDropZones() {
+  document.querySelectorAll(".column").forEach((column) => {
+    column.addEventListener("dragover", (e) => {
+      e.preventDefault(); // これがないとドロップできない
+      e.dataTransfer.dropEffect = "move";
+      column.classList.add("drag-over");
+    });
+
+    column.addEventListener("dragleave", (e) => {
+      // 列の中の子要素へ移っただけのときはハイライトを消さない
+      if (!column.contains(e.relatedTarget)) {
+        column.classList.remove("drag-over");
+      }
+    });
+
+    column.addEventListener("drop", (e) => {
+      e.preventDefault();
+      column.classList.remove("drag-over");
+
+      const id = e.dataTransfer.getData("text/plain");
+      const todo = todos.find((t) => t.id === id);
+      if (!todo || todo.status === column.id) return;
+
+      todo.status = column.id;
+      saveTodos(todos);
+      renderTodos(todos);
+    });
+  });
+}
+
 // 初期化
 let todos = loadTodos();
 renderTodos(todos);
+setupDropZones();
 
 // 「追加」ボタン押下時の処理
 form.addEventListener("submit", (e) => {
