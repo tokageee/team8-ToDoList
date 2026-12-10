@@ -337,22 +337,6 @@ body {
   background: #2c5282;
 }
 
-.status-select {
-  margin-right: auto; /* ボタン類と離して左端に置く */
-  padding: 3px 6px;
-  font-size: 12px;
-  color: #1f3a5f;
-  background: #fff;
-  border: 1px solid #c4ccd6;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.status-select:focus {
-  outline: 2px solid #3b82c4;
-  outline-offset: 1px;
-}
-
 .card-button-done {
   color: #2f6f4f;
   border-color: #9fd3b5;

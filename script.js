@@ -1,12 +1,5 @@
 const STORAGE_KEY = "team8_todos";
 
-// ステータスの値と表示名（値は各カラムのidと対応）
-const STATUS_LABELS = {
-  todo: "未着手",
-  doing: "作業中",
-  done: "完了",
-};
-
 const form = document.querySelector(".todo-form");
 const titleInput = document.getElementById("title");
 const assigneeInput = document.getElementById("assignee");
@@ -121,21 +114,6 @@ function createTodoCard(todo) {
   const actionsEl = document.createElement("div");
   actionsEl.className = "todo-card-actions";
 
-  // ステータス切り替え（変更すると該当する列へカードが移動する）
-  const statusSelect = document.createElement("select");
-  statusSelect.className = "status-select";
-  statusSelect.setAttribute("aria-label", "ステータス");
-  Object.entries(STATUS_LABELS).forEach(([value, label]) => {
-    const option = document.createElement("option");
-    option.value = value;
-    option.textContent = label;
-    statusSelect.appendChild(option);
-  });
-  statusSelect.value = STATUS_LABELS[todo.status] ? todo.status : "todo";
-  statusSelect.addEventListener("change", () => {
-    moveTodo(todo.id, statusSelect.value);
-  });
-
   // 1タップで完了にするボタン
   const doneButton = document.createElement("button");
   doneButton.type = "button";
@@ -161,7 +139,7 @@ function createTodoCard(todo) {
     deleteTodo(todo);
   });
 
-  actionsEl.append(statusSelect, doneButton, editButton, deleteButton);
+  actionsEl.append(doneButton, editButton, deleteButton);
 
   card.append(titleEl, metaEl, actionsEl);
   return card;
