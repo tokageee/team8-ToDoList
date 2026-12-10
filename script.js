@@ -50,10 +50,27 @@ function createTodoCard(todo) {
     editingId = todo.id;
     renderTodos(todos);
   });
-  actionsEl.appendChild(editButton);
+  const deleteButton = document.createElement("button");
+  deleteButton.type = "button";
+  deleteButton.className = "card-button card-button-danger";
+  deleteButton.textContent = "削除";
+  deleteButton.addEventListener("click", () => {
+    deleteTodo(todo);
+  });
+
+  actionsEl.append(editButton, deleteButton);
 
   card.append(titleEl, metaEl, actionsEl);
   return card;
+}
+
+// 課題を削除し、localStorageからも消す
+function deleteTodo(todo) {
+  if (!confirm(`「${todo.title}」を削除しますか？`)) return;
+
+  todos = todos.filter((t) => t.id !== todo.id);
+  saveTodos(todos);
+  renderTodos(todos);
 }
 
 // 編集中の課題ID（編集していないときは null）
