@@ -39,6 +39,11 @@ function createTodoCard(todo) {
   // ドラッグ＆ドロップで別の列へ移動できるようにする
   card.draggable = true;
   card.addEventListener("dragstart", (e) => {
+    // タッチ操作中はブラウザ標準のドラッグを始めない（タッチ用のドラッグと競合して止まるため）
+    if (isTouching) {
+      e.preventDefault();
+      return;
+    }
     e.dataTransfer.setData("text/plain", todo.id);
     e.dataTransfer.effectAllowed = "move";
     card.classList.add("dragging");
@@ -246,6 +251,9 @@ const AUTO_SCROLL_SPEED = 12; // 自動スクロールの速さ（px/フレー�
 // ドラッグ中の状態（ドラッグしていないときは null）
 let touchDrag = null;
 
+// 指がカードに触れている間は true（PC用の標準ドラッグを止めるのに使う）
+let isTouching = false;
+
 // カードにタッチ操作でのドラッグを設定する
 function setupTouchDrag(card, todo) {
   let pressTimer = null;
@@ -260,6 +268,7 @@ function setupTouchDrag(card, todo) {
   card.addEventListener(
     "touchstart",
     (e) => {
+      isTouching = true;
       if (e.touches.length !== 1) return;
       // ボタンやセレクトボックスの操作はドラッグにしない
       if (e.target.closest("button, select, input")) return;
@@ -296,6 +305,7 @@ function setupTouchDrag(card, todo) {
   );
 
   card.addEventListener("touchend", (e) => {
+    isTouching = false;
     cancelPress();
     if (!touchDrag) return;
     e.preventDefault(); // ドロップ後に余計なクリックが発生しないようにする
@@ -303,6 +313,7 @@ function setupTouchDrag(card, todo) {
   });
 
   card.addEventListener("touchcancel", () => {
+    isTouching = false;
     cancelPress();
     if (touchDrag) finishTouchDrag(false);
   });
