@@ -1,0 +1,21 @@
+{
+  "name": "team8-ToDoList",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "customizations": {
+    "vscode": {
+      "extensions": ["ritwickdey.LiveServer"],
+      "settings": {
+        "liveServer.settings.port": 5500,
+        "liveServer.settings.NoBrowser": true,
+        "liveServer.settings.donotShowInfoMsg": true
+      }
+    }
+  },
+  "forwardPorts": [5500],
+  "portsAttributes": {
+    "5500": {
+      "label": "Live Server",
+      "onAutoForward": "openBrowser"
+    }
+  }
+}
