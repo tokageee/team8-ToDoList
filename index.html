@@ -52,7 +52,14 @@
 
   <!-- カードをドラッグしている間だけ画面下に表示する完了ゾーン -->
   <div class="done-dropzone drop-zone" data-status="done" aria-hidden="true">
-    ✓ ここにドロップで完了
+    <span>✓ ここにドロップで完了</span>
+    <small class="fling-hint">画面の外へ投げると削除</small>
+  </div>
+
+  <!-- 操作のあとに出るメッセージと「元に戻す」ボタン（Ctrl+Z / ⌘+Z でも戻せる） -->
+  <div class="snackbar" role="status" aria-live="polite">
+    <span class="snackbar-text"></span>
+    <button type="button" class="snackbar-undo">元に戻す</button>
   </div>
 </body>
 </html>

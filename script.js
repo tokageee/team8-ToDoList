@@ -65,16 +65,35 @@ function setupCardDrag(card, todo) {
     e.dataTransfer.setData("text/plain", todo.id);
     e.dataTransfer.effectAllowed = "move";
     card.classList.add("dragging");
+    draggedOutOfWindow = false;
     // dragstart の中で画面を変えるとドラッグが中断されることがあるため、少し遅らせて完了ゾーンを出す
     setTimeout(() => setDragging(true), 0);
   });
-  card.addEventListener("dragend", () => {
+  card.addEventListener("dragend", (e) => {
     card.classList.remove("dragging");
     setDragging(false);
+    // どこにもドロップされず、マウスが画面（ウィンドウ）の外にあれば「投げ捨て」として削除する
+    if (e.dataTransfer.dropEffect === "none" && draggedOutOfWindow) {
+      deleteTodo(todo, false);
+    }
+    draggedOutOfWindow = false;
   });
 
   setupTouchDrag(card, todo);
 }
+
+// ===== 画面の外へ投げて削除（PC） =====
+// ドラッグ中のマウスがウィンドウの外へ出たら true、ウィンドウの中へ戻ったら false
+let draggedOutOfWindow = false;
+
+document.addEventListener("dragleave", (e) => {
+  // relatedTarget が null ＝ ページ内の別の要素ではなく、ウィンドウの外へ出た
+  if (e.relatedTarget === null) draggedOutOfWindow = true;
+});
+document.addEventListener("dragover", () => {
+  // ウィンドウの中にいる間は dragover が続けて起きるので、外へ出た印を消す
+  draggedOutOfWindow = false;
+});
 
 // ドラッグ中かどうかを画面に反映する（ドラッグ中だけ画面下の完了ゾーンを表示）
 function setDragging(isDragging) {
@@ -98,14 +117,24 @@ function createTodoCard(todo) {
   titleEl.className = "todo-card-title";
   titleEl.textContent = todo.title;
 
-  const metaEl = document.createElement("p");
-  metaEl.className = "todo-card-meta";
-  const assigneeText = todo.assignee ? `担当: ${todo.assignee}` : "担当: 未定";
-  const dueText = todo.due ? `期限: ${todo.due}` : "期限: なし";
-  metaEl.textContent = `${assigneeText} / ${dueText}`;
-
   // 期限が近い・過ぎている課題は、カードの色とラベルで強調する
   const dueStatus = getDueStatus(todo);
+
+  // 担当と期限を1行に短くまとめる（例：田中・12/25（あと8日））
+  const metaEl = document.createElement("p");
+  metaEl.className = "todo-card-meta";
+  const assigneeText = todo.assignee || "担当未定";
+  let dueText = "期限なし";
+  if (todo.due) {
+    const [, month, date] = todo.due.split("-").map(Number);
+    dueText = `${month}/${date}`;
+    // ラベルが出ていない課題だけ残り日数を添える（ラベルと同じことを2回書かない）
+    if (!dueStatus) {
+      const days = daysUntil(todo.due);
+      if (days > 0) dueText += `（あと${days}日）`;
+    }
+  }
+  metaEl.textContent = `${assigneeText}・${dueText}`;
   if (dueStatus) {
     card.classList.add(`due-${dueStatus.level}`);
 
@@ -118,38 +147,39 @@ function createTodoCard(todo) {
   const actionsEl = document.createElement("div");
   actionsEl.className = "todo-card-actions";
 
-  // 1タップで完了にするボタン
-  const doneButton = document.createElement("button");
-  doneButton.type = "button";
-  doneButton.className = "card-button card-button-done";
-  doneButton.textContent = "✓ 完了";
-  doneButton.addEventListener("click", () => {
-    moveTodo(todo.id, "done");
-  });
-
-  const editButton = document.createElement("button");
-  editButton.type = "button";
-  editButton.className = "card-button";
-  editButton.textContent = "編集";
+  const editButton = createIconButton("✎", "編集");
   editButton.addEventListener("click", () => {
     editingId = todo.id;
     renderTodos(todos);
   });
-  const deleteButton = document.createElement("button");
-  deleteButton.type = "button";
-  deleteButton.className = "card-button card-button-danger";
-  deleteButton.textContent = "削除";
+  const deleteButton = createIconButton("🗑", "削除", "card-button-danger");
   deleteButton.addEventListener("click", () => {
     deleteTodo(todo);
   });
 
-  actionsEl.append(doneButton, editButton, deleteButton);
+  actionsEl.append(editButton, deleteButton);
 
-  card.append(titleEl, metaEl, actionsEl);
+  // 1行目：タイトルとボタン、2行目：担当・期限
+  const headEl = document.createElement("div");
+  headEl.className = "todo-card-head";
+  headEl.append(titleEl, actionsEl);
+
+  card.append(headEl, metaEl);
   return card;
 }
 
-// 完了一覧用のコンパクトなカード（タイトルと「戻す」「削除」だけ）
+// カード用の小さいアイコンボタンを作る（文字の代わりにアイコン、名前はツールチップと読み上げで伝える）
+function createIconButton(icon, label, extraClass = "") {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `card-button card-icon-button ${extraClass}`.trim();
+  button.textContent = icon;
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  return button;
+}
+
+// 完了一覧用のコンパクトなカード（タイトルと「削除」だけ。列へ戻すときはドラッグする）
 function createDoneCard(todo) {
   const card = document.createElement("div");
   card.className = "todo-card todo-card-done";
@@ -164,36 +194,77 @@ function createDoneCard(todo) {
   const actionsEl = document.createElement("div");
   actionsEl.className = "todo-card-actions";
 
-  const undoButton = document.createElement("button");
-  undoButton.type = "button";
-  undoButton.className = "card-button";
-  undoButton.textContent = "戻す";
-  undoButton.title = "未着手に戻す";
-  undoButton.addEventListener("click", () => {
-    moveTodo(todo.id, "todo");
-  });
-
-  const deleteButton = document.createElement("button");
-  deleteButton.type = "button";
-  deleteButton.className = "card-button card-button-danger";
-  deleteButton.textContent = "削除";
+  const deleteButton = createIconButton("🗑", "削除", "card-button-danger");
   deleteButton.addEventListener("click", () => {
     deleteTodo(todo);
   });
 
-  actionsEl.append(undoButton, deleteButton);
+  actionsEl.append(deleteButton);
   card.append(titleEl, actionsEl);
   return card;
 }
 
 // 課題を削除し、localStorageからも消す
-function deleteTodo(todo) {
-  if (!confirm(`「${todo.title}」を削除しますか？`)) return;
+// needConfirm が false のとき（画面の外へ投げたとき）は確認せずに消す（元に戻すで取り消せる）
+function deleteTodo(todo, needConfirm = true) {
+  if (needConfirm && !confirm(`「${todo.title}」を削除しますか？`)) return;
 
+  recordUndo();
   todos = todos.filter((t) => t.id !== todo.id);
   saveTodos(todos);
   renderTodos(todos);
+  showSnackbar(`「${todo.title}」を削除しました`, true);
 }
+
+// ===== 元に戻す（Ctrl+Z / ⌘+Z、または画面下の「元に戻す」ボタン） =====
+
+const UNDO_LIMIT = 50; // 覚えておく操作の数
+const undoStack = []; // 変更する直前の課題データを積んでおく（再読み込みすると消える）
+
+// 変更する直前に呼んで、今の状態を覚えておく
+function recordUndo() {
+  undoStack.push(JSON.parse(JSON.stringify(todos)));
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+}
+
+// 1つ前の状態に戻す
+function undo() {
+  const previous = undoStack.pop();
+  if (!previous) {
+    showSnackbar("これ以上は戻せません", false);
+    return;
+  }
+  todos = previous;
+  editingId = null;
+  saveTodos(todos);
+  renderTodos(todos);
+  showSnackbar("1つ前の状態に戻しました", false);
+}
+
+const snackbar = document.querySelector(".snackbar");
+const snackbarText = document.querySelector(".snackbar-text");
+const snackbarUndo = document.querySelector(".snackbar-undo");
+let snackbarTimer = null;
+
+// 画面下に短いメッセージを出す（withUndo が true なら「元に戻す」ボタンも出す）
+function showSnackbar(message, withUndo) {
+  snackbarText.textContent = message;
+  snackbarUndo.hidden = !withUndo;
+  snackbar.classList.add("show");
+  clearTimeout(snackbarTimer);
+  snackbarTimer = setTimeout(() => snackbar.classList.remove("show"), 5000);
+}
+
+snackbarUndo.addEventListener("click", undo);
+
+document.addEventListener("keydown", (e) => {
+  const isUndoKey = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z";
+  if (!isUndoKey) return;
+  // 入力欄の中では、文字入力の取り消し（ブラウザ標準）を優先する
+  if (e.target.closest("input, textarea, select, [contenteditable]")) return;
+  e.preventDefault();
+  undo();
+});
 
 // 編集中の課題ID（編集していないときは null）
 let editingId = null;
@@ -237,6 +308,7 @@ function createEditCard(todo) {
       return;
     }
 
+    recordUndo();
     todo.title = title;
     todo.assignee = assigneeEdit.input.value.trim();
     todo.due = dueEdit.input.value;
@@ -244,6 +316,7 @@ function createEditCard(todo) {
     saveTodos(todos);
     editingId = null;
     renderTodos(todos);
+    showSnackbar(`「${todo.title}」を変更しました`, true);
   });
 
   card.append(titleEdit.field, assigneeEdit.field, dueEdit.field, actionsEl);
@@ -344,11 +417,12 @@ function setupDropZones() {
   });
 }
 
-// 課題のステータスを変更して、該当する場所へ移動する（PC・スマホ・ボタン共通）
+// 課題のステータスを変更して、該当する場所へ移動する（PC・スマホ共通）
 function moveTodo(id, status) {
   const todo = todos.find((t) => t.id === id);
   if (!todo || todo.status === status) return;
 
+  recordUndo();
   todo.status = status;
   if (status === "done") {
     todo.completedAt = Date.now(); // 完了一覧を新しい順に並べるために記録
@@ -358,6 +432,9 @@ function moveTodo(id, status) {
 
   saveTodos(todos);
   renderTodos(todos);
+
+  const statusNames = { todo: "未着手", doing: "作業中", done: "完了" };
+  showSnackbar(`「${todo.title}」を${statusNames[status]}にしました`, true);
 
   // 完了したことが分かるよう、完了一覧の見出しを一瞬目立たせる
   if (status === "done") {
@@ -374,6 +451,9 @@ const LONG_PRESS_MS = 300; // この時間だけ長押しするとドラッグ�
 const MOVE_TOLERANCE = 8; // 長押し中にこれ以上指が動いたらスクロールとみなす（px）
 const AUTO_SCROLL_EDGE = 60; // 画面の上端・下端からこの距離に入ると自動スクロール（px）
 const AUTO_SCROLL_SPEED = 12; // 自動スクロールの速さ（px/フレーム）
+const FLING_EDGE = 24; // 画面の左右の端からこの距離で指を離すと削除（px）
+const FLING_SPEED = 1; // 左右へこの速さ以上で投げると削除（px/ミリ秒）
+const FLING_SAMPLE_MS = 100; // 投げた速さは、指を離す直前のこの時間の動きから計る
 
 // ドラッグ中の状態（ドラッグしていないときは null）
 let touchDrag = null;
@@ -426,6 +506,12 @@ function setupTouchDrag(card, todo) {
       e.preventDefault(); // ドラッグ中は画面をスクロールさせない
       touchDrag.x = touch.clientX;
       touchDrag.y = touch.clientY;
+      // 投げた速さを計るため、直近の指の位置を覚えておく
+      const now = performance.now();
+      touchDrag.samples.push({ x: touch.clientX, t: now });
+      while (touchDrag.samples.length > 2 && now - touchDrag.samples[0].t > FLING_SAMPLE_MS) {
+        touchDrag.samples.shift();
+      }
       updateTouchDrag();
     },
     { passive: false }
@@ -475,6 +561,7 @@ function startTouchDrag(card, todo, x, y) {
     y,
     targetZone: null,
     rafId: null,
+    samples: [{ x, t: performance.now() }],
   };
   updateTouchDrag();
   touchDrag.rafId = requestAnimationFrame(autoScrollLoop);
@@ -536,14 +623,50 @@ function scrollListNearEdge(zone, y) {
 // ドラッグを終了する（drop が true なら指の下のドロップ先へ移動する）
 function finishTouchDrag(drop) {
   const { todo, card, ghost, targetZone, rafId } = touchDrag;
+  const flingDirection = drop ? getFlingDirection() : 0;
   touchDrag = null;
 
   cancelAnimationFrame(rafId);
-  ghost.remove();
   card.classList.remove("dragging");
   setDragging(false);
 
+  // 画面の外へ投げたら、影のカードを飛ばしてから削除する
+  if (flingDirection !== 0) {
+    flyAway(ghost, flingDirection);
+    deleteTodo(todo, false);
+    return;
+  }
+
+  ghost.remove();
   if (drop && targetZone) moveTodo(todo.id, targetZone.dataset.status);
+}
+
+// 指を離したときに画面の外へ投げたかどうか（左なら -1、右なら 1、投げていなければ 0）
+// 左右の端の近くで離したとき、または左右へ速く投げて勢いで画面の外まで飛ぶときに「投げた」とみなす
+function getFlingDirection() {
+  const { x, samples } = touchDrag;
+  if (x < FLING_EDGE) return -1;
+  if (x > window.innerWidth - FLING_EDGE) return 1;
+
+  const first = samples[0];
+  const elapsed = performance.now() - first.t;
+  if (elapsed <= 0) return 0;
+  const speed = (x - first.x) / elapsed; // px/ミリ秒（右がプラス）
+  if (Math.abs(speed) < FLING_SPEED) return 0;
+
+  const landing = x + speed * 200; // この勢いのまま 0.2秒進んだときの位置
+  if (landing < 0) return -1;
+  if (landing > window.innerWidth) return 1;
+  return 0;
+}
+
+// 影のカードを画面の外へ飛ばして消す
+function flyAway(ghost, direction) {
+  const current = ghost.style.transform.replace(/scale\([^)]*\)/, "");
+  ghost.style.transition = "transform 0.2s ease-in, opacity 0.2s ease-in";
+  ghost.style.transform = `${current} translateX(${direction * window.innerWidth}px) rotate(${direction * 15}deg) scale(0.75)`;
+  ghost.style.opacity = "0";
+  setTimeout(() => ghost.remove(), 200);
 }
 
 // 初期化
@@ -569,9 +692,11 @@ form.addEventListener("submit", (e) => {
     status: "todo", // 新規追加時は「未着手」に入る
   };
 
+  recordUndo();
   todos.push(newTodo);
   saveTodos(todos);
   renderTodos(todos);
+  showSnackbar(`「${newTodo.title}」を追加しました`, true);
 
   form.reset();
 });
