@@ -118,15 +118,6 @@ function createTodoCard(todo) {
   const actionsEl = document.createElement("div");
   actionsEl.className = "todo-card-actions";
 
-  // 1タップで完了にするボタン
-  const doneButton = document.createElement("button");
-  doneButton.type = "button";
-  doneButton.className = "card-button card-button-done";
-  doneButton.textContent = "✓ 完了";
-  doneButton.addEventListener("click", () => {
-    moveTodo(todo.id, "done");
-  });
-
   const editButton = document.createElement("button");
   editButton.type = "button";
   editButton.className = "card-button";
@@ -143,13 +134,13 @@ function createTodoCard(todo) {
     deleteTodo(todo);
   });
 
-  actionsEl.append(doneButton, editButton, deleteButton);
+  actionsEl.append(editButton, deleteButton);
 
   card.append(titleEl, metaEl, actionsEl);
   return card;
 }
 
-// 完了一覧用のコンパクトなカード（タイトルと「戻す」「削除」だけ）
+// 完了一覧用のコンパクトなカード（タイトルと「削除」だけ。列へ戻すときはドラッグする）
 function createDoneCard(todo) {
   const card = document.createElement("div");
   card.className = "todo-card todo-card-done";
@@ -164,15 +155,6 @@ function createDoneCard(todo) {
   const actionsEl = document.createElement("div");
   actionsEl.className = "todo-card-actions";
 
-  const undoButton = document.createElement("button");
-  undoButton.type = "button";
-  undoButton.className = "card-button";
-  undoButton.textContent = "戻す";
-  undoButton.title = "未着手に戻す";
-  undoButton.addEventListener("click", () => {
-    moveTodo(todo.id, "todo");
-  });
-
   const deleteButton = document.createElement("button");
   deleteButton.type = "button";
   deleteButton.className = "card-button card-button-danger";
@@ -181,7 +163,7 @@ function createDoneCard(todo) {
     deleteTodo(todo);
   });
 
-  actionsEl.append(undoButton, deleteButton);
+  actionsEl.append(deleteButton);
   card.append(titleEl, actionsEl);
   return card;
 }
@@ -344,7 +326,7 @@ function setupDropZones() {
   });
 }
 
-// 課題のステータスを変更して、該当する場所へ移動する（PC・スマホ・ボタン共通）
+// 課題のステータスを変更して、該当する場所へ移動する（PC・スマホ共通）
 function moveTodo(id, status) {
   const todo = todos.find((t) => t.id === id);
   if (!todo || todo.status === status) return;

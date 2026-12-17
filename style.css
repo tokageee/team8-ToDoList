@@ -352,15 +352,6 @@ body {
   background: #2c5282;
 }
 
-.card-button-done {
-  color: #2f6f4f;
-  border-color: #9fd3b5;
-}
-
-.card-button-done:hover {
-  background: #e3f4ea;
-}
-
 .card-button-danger {
   color: #c0392b;
   border-color: #e3b5af;
