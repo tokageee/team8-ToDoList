@@ -98,14 +98,24 @@ function createTodoCard(todo) {
   titleEl.className = "todo-card-title";
   titleEl.textContent = todo.title;
 
-  const metaEl = document.createElement("p");
-  metaEl.className = "todo-card-meta";
-  const assigneeText = todo.assignee ? `担当: ${todo.assignee}` : "担当: 未定";
-  const dueText = todo.due ? `期限: ${todo.due}` : "期限: なし";
-  metaEl.textContent = `${assigneeText} / ${dueText}`;
-
   // 期限が近い・過ぎている課題は、カードの色とラベルで強調する
   const dueStatus = getDueStatus(todo);
+
+  // 担当と期限を1行に短くまとめる（例：田中・12/25（あと8日））
+  const metaEl = document.createElement("p");
+  metaEl.className = "todo-card-meta";
+  const assigneeText = todo.assignee || "担当未定";
+  let dueText = "期限なし";
+  if (todo.due) {
+    const [, month, date] = todo.due.split("-").map(Number);
+    dueText = `${month}/${date}`;
+    // ラベルが出ていない課題だけ残り日数を添える（ラベルと同じことを2回書かない）
+    if (!dueStatus) {
+      const days = daysUntil(todo.due);
+      if (days > 0) dueText += `（あと${days}日）`;
+    }
+  }
+  metaEl.textContent = `${assigneeText}・${dueText}`;
   if (dueStatus) {
     card.classList.add(`due-${dueStatus.level}`);
 
@@ -118,26 +128,36 @@ function createTodoCard(todo) {
   const actionsEl = document.createElement("div");
   actionsEl.className = "todo-card-actions";
 
-  const editButton = document.createElement("button");
-  editButton.type = "button";
-  editButton.className = "card-button";
-  editButton.textContent = "編集";
+  const editButton = createIconButton("✎", "編集");
   editButton.addEventListener("click", () => {
     editingId = todo.id;
     renderTodos(todos);
   });
-  const deleteButton = document.createElement("button");
-  deleteButton.type = "button";
-  deleteButton.className = "card-button card-button-danger";
-  deleteButton.textContent = "削除";
+  const deleteButton = createIconButton("🗑", "削除", "card-button-danger");
   deleteButton.addEventListener("click", () => {
     deleteTodo(todo);
   });
 
   actionsEl.append(editButton, deleteButton);
 
-  card.append(titleEl, metaEl, actionsEl);
+  // 1行目：タイトルとボタン、2行目：担当・期限
+  const headEl = document.createElement("div");
+  headEl.className = "todo-card-head";
+  headEl.append(titleEl, actionsEl);
+
+  card.append(headEl, metaEl);
   return card;
+}
+
+// カード用の小さいアイコンボタンを作る（文字の代わりにアイコン、名前はツールチップと読み上げで伝える）
+function createIconButton(icon, label, extraClass = "") {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `card-button card-icon-button ${extraClass}`.trim();
+  button.textContent = icon;
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  return button;
 }
 
 // 完了一覧用のコンパクトなカード（タイトルと「削除」だけ。列へ戻すときはドラッグする）
@@ -155,10 +175,7 @@ function createDoneCard(todo) {
   const actionsEl = document.createElement("div");
   actionsEl.className = "todo-card-actions";
 
-  const deleteButton = document.createElement("button");
-  deleteButton.type = "button";
-  deleteButton.className = "card-button card-button-danger";
-  deleteButton.textContent = "削除";
+  const deleteButton = createIconButton("🗑", "削除", "card-button-danger");
   deleteButton.addEventListener("click", () => {
     deleteTodo(todo);
   });
